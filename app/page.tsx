@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
-import { api, endpoints, User, Payment, Subscription } from "@/lib/api";
+import { api, endpoints, User } from "@/lib/api";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -104,124 +104,10 @@ const userColumnsMobile: ColumnDef<User>[] = [
   },
 ];
 
-const paymentColumns: ColumnDef<Payment>[] = [
-  {
-    accessorKey: "userId",
-    header: "User ID",
-  },
-  {
-    accessorKey: "amount",
-    header: "Amount",
-    cell: ({ row }) => {
-      return `$${row.getValue("amount")}`;
-    },
-  },
-  {
-    accessorKey: "currency",
-    header: "Currency",
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-  },
-  {
-    accessorKey: "createdAt",
-    header: "Created At",
-    cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
-    },
-  },
-];
-
-const paymentColumnsMobile: ColumnDef<Payment>[] = [
-  {
-    accessorKey: "amount",
-    header: "Amount",
-    cell: ({ row }) => {
-      return `$${row.getValue("amount")}`;
-    },
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-  },
-  {
-    accessorKey: "createdAt",
-    header: "Date",
-    cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
-    },
-  },
-];
-
-const subscriptionColumns: ColumnDef<Subscription>[] = [
-  {
-    accessorKey: "profileId",
-    header: "Profile ID",
-  },
-  {
-    accessorKey: "plan",
-    header: "Plan",
-  },
-  {
-    accessorKey: "isActive",
-    header: "Status",
-    cell: ({ row }) => {
-      return row.getValue("isActive") ? "Active" : "Inactive";
-    },
-  },
-  {
-    accessorKey: "quotaPostsPerMonth",
-    header: "Posts/Month",
-  },
-  {
-    accessorKey: "startDate",
-    header: "Start Date",
-    cell: ({ row }) => {
-      return new Date(row.getValue("startDate")).toLocaleDateString();
-    },
-  },
-  {
-    accessorKey: "endDate",
-    header: "End Date",
-    cell: ({ row }) => {
-      const endDate = row.getValue("endDate") as string;
-      return endDate ? new Date(endDate).toLocaleDateString() : "N/A";
-    },
-  },
-];
-
-const subscriptionColumnsMobile: ColumnDef<Subscription>[] = [
-  {
-    accessorKey: "plan",
-    header: "Plan",
-  },
-  {
-    accessorKey: "isActive",
-    header: "Status",
-    cell: ({ row }) => {
-      return row.getValue("isActive") ? "Active" : "Inactive";
-    },
-  },
-  {
-    accessorKey: "quotaPostsPerMonth",
-    header: "Posts",
-  },
-  {
-    accessorKey: "startDate",
-    header: "Started",
-    cell: ({ row }) => {
-      return new Date(row.getValue("startDate")).toLocaleDateString();
-    },
-  },
-];
 
 export default function Dashboard() {
   const [users, setUsers] = useState<User[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeSection, setActiveSection] = useState<"users" | "payments" | "subscriptions">("users");
   const [sidebarMode, setSidebarMode] = React.useState<"expanded" | "collapsed" | "hover">("hover");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(false);
@@ -310,36 +196,23 @@ export default function Dashboard() {
   }, [])
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchUsers = async () => {
       try {
-        const [usersResponse, paymentsResponse, subscriptionsResponse] = await Promise.all([
-          api.get(endpoints.userSearch).catch(err => {
-            console.error('Users API error:', err);
-            return { data: [] };
-          }),
-          api.get('/payment/payments').catch(err => {
-            console.error('Payments API error:', err);
-            return { data: [] };
-          }),
-          api.get('/payment/subscriptions').catch(err => {
-            console.error('Subscriptions API error:', err);
-            return { data: [] };
-          }),
-        ]);
-        
+        const usersResponse = await api.get(endpoints.userSearch).catch(err => {
+          console.error('Users API error:', err);
+          return { data: [] };
+        });
+
         // Users API returns paginated data: { data: [...], totalCount: ..., ... }
         setUsers((usersResponse.data as any)?.data || []);
-        // Payments and subscriptions APIs return direct arrays
-        setPayments((paymentsResponse.data as Payment[]) || []);
-        setSubscriptions((subscriptionsResponse.data as Subscription[]) || []);
       } catch (error) {
-        console.error("Failed to fetch data:", error);
+        console.error("Failed to fetch users:", error);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchData();
+    fetchUsers();
   }, []);
 
   const handleLogout = async () => {
@@ -363,73 +236,26 @@ export default function Dashboard() {
   }
 
   const renderContent = () => {
-    switch (activeSection) {
-      case "users":
-        return (
-          <Card>
-            <CardHeader>
-              <CardTitle>Users</CardTitle>
-              <CardDescription>
-                Manage and view all registered users
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                columns={isMobile ? userColumnsMobile : userColumns}
-                data={users || []}
-                showSearch={true}
-                showPageSize={true}
-                pageSize={isMobile ? 5 : 10}
-                className={isMobile ? "text-sm [&_[data-search-input]]:w-full [&_[data-page-size]]:w-full" : ""}
-              />
-            </CardContent>
-          </Card>
-        );
-      case "payments":
-        return (
-          <Card>
-            <CardHeader>
-              <CardTitle>Payments</CardTitle>
-              <CardDescription>
-                View all payment transactions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                columns={isMobile ? paymentColumnsMobile : paymentColumns}
-                data={payments || []}
-                showSearch={true}
-                showPageSize={true}
-                pageSize={isMobile ? 5 : 10}
-                className={isMobile ? "text-sm" : ""}
-              />
-            </CardContent>
-          </Card>
-        );
-      case "subscriptions":
-        return (
-          <Card>
-            <CardHeader>
-              <CardTitle>Subscriptions</CardTitle>
-              <CardDescription>
-                Manage user subscriptions and plans
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                columns={isMobile ? subscriptionColumnsMobile : subscriptionColumns}
-                data={subscriptions || []}
-                showSearch={true}
-                showPageSize={true}
-                pageSize={isMobile ? 5 : 10}
-                className={isMobile ? "text-sm" : ""}
-              />
-            </CardContent>
-          </Card>
-        );
-      default:
-        return null;
-    }
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Users</CardTitle>
+          <CardDescription>
+            Manage and view all registered users
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={isMobile ? userColumnsMobile : userColumns}
+            data={users || []}
+            showSearch={true}
+            showPageSize={true}
+            pageSize={isMobile ? 5 : 10}
+            className={isMobile ? "text-sm [&_[data-search-input]]:w-full [&_[data-page-size]]:w-full" : ""}
+          />
+        </CardContent>
+      </Card>
+    );
   };
 
   return (
@@ -441,7 +267,7 @@ export default function Dashboard() {
             "fixed left-0 top-12 h-[calc(100vh-3rem)] bg-sidebar border-r border-sidebar-border transition-all duration-300 ease-in-out z-40 overflow-hidden",
             sidebarMode === 'expanded' ? 'w-64' : sidebarMode === 'collapsed' ? 'w-12' : 'w-12 hover:w-64'
           )}>
-            <AdminSidebar onSectionChange={setActiveSection} />
+            <AdminSidebar />
           </div>
         </div>
 
@@ -509,7 +335,7 @@ export default function Dashboard() {
                 <SheetTitle>Admin Navigation</SheetTitle>
                 <SheetDescription>Navigate through admin sections</SheetDescription>
               </SheetHeader>
-              <AdminSidebar onSectionChange={setActiveSection} />
+              <AdminSidebar />
             </SheetContent>
           </Sheet>
         </header>
